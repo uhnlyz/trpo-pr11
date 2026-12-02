@@ -10,7 +10,7 @@ final class JsonOrderRepository {
         try {
             if(!flock($lock,LOCK_EX))throw new \RuntimeException('Не удалось заблокировать хранилище');
             $rows=\jsonData(is_file($this->file)?$this->file:$this->seed);
-            $id=max(0,...array_column($rows,'id'))+1;
+            $id=max([0,...array_column($rows,'id')])+1;
             $rows[]=['id'=>$id,'name'=>$order->name,'email'=>$order->email,'address'=>$order->address,'delivery_id'=>$order->delivery,'items'=>$order->items,'total'=>$order->total];
             $temp=tempnam($dir,'order-');if(!$temp)throw new \RuntimeException('Не удалось создать временный файл');
             try { if(file_put_contents($temp,json_encode($rows,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR))===false||!rename($temp,$this->file))throw new \RuntimeException('Не удалось сохранить заказ'); }
