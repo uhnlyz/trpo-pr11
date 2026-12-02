@@ -1,21 +1,13 @@
 <?php
 declare(strict_types=1);
-
 namespace App\Services;
-final class OrderValidator
-{
-    public function validate(array $input, array $deliveryMethods): array
-    {
-        $errors=[];
-        $name=trim((string)($input['name']??''));
-        $email=trim((string)($input['email']??''));
-        $address=trim((string)($input['address']??''));
-        $delivery=(string)($input['delivery']??'');
-        if($name==='')$errors['name']='Укажите имя.';
-        if(!filter_var($email,FILTER_VALIDATE_EMAIL))$errors['email']='Укажите корректный email.';
-        if($address==='')$errors['address']='Укажите адрес или пункт получения.';
-        $known=false;foreach($deliveryMethods as $method)if(($method['id']??'')===$delivery)$known=true;
-        if(!$known)$errors['delivery']='Выберите доступный способ доставки.';
+final class OrderValidator {
+    public function validate(array $input,array $methods): array {
+        $errors=[];$delivery=\input($input,'delivery');
+        if(\input($input,'name')==='')$errors['name']='Укажите имя.';
+        if(!filter_var(\input($input,'email'),FILTER_VALIDATE_EMAIL))$errors['email']='Укажите корректный email.';
+        if(!in_array($delivery,array_column($methods,'id'),true))$errors['delivery']='Выберите способ доставки.';
+        if($delivery==='courier'&&\input($input,'address')==='')$errors['address']='Укажите адрес для курьера.';
         return $errors;
     }
 }

@@ -1,53 +1,27 @@
 <?php
 declare(strict_types=1);
+require dirname(__DIR__).'/src/bootstrap.php';
+$root=dirname(__DIR__);
+function check(bool $ok,string $label): void { if(!$ok)throw new RuntimeException($label);echo "OK: $label\n"; }
+$categories=new App\Repositories\JsonCategoryRepository($root.'/dataset/categories.json');
+$products=new App\Repositories\JsonProductRepository($root.'/dataset/products.json',$categories);
+check($products->find(1)!==null && $products->find(99999)===null,'Поиск id');
 
-use App\Repositories\JsonProductRepository;
-use App\Services\CartService;
-use App\Services\OrderValidator;
-
-spl_autoload_register(static function (string $class): void {
-    $prefix = 'App\\';
-    if (!str_starts_with($class, $prefix)) return;
-    $relative = substr($class, strlen($prefix));
-    $segments = explode('\\', $relative);
-    $directoryMap = ['Controllers'=>'Controller', 'Models'=>'Model', 'Repositories'=>'Repository', 'Services'=>'Service'];
-    $segments[0] = $directoryMap[$segments[0]] ?? $segments[0];
-    $file = dirname(__DIR__) . '/src/' . implode('/', $segments) . '.php';
-    if (is_file($file)) require $file;
-});
-
-function check(bool $condition, string $message): void
-{
-    if (!$condition) {
-        fwrite(STDERR, "ОШИБКА: {$message}\n");
-        exit(1);
-    }
+$_SESSION=[];$cart=new App\Services\CartService($products);
+foreach(jsonData($root.'/dataset/cart_scenarios.json') as $case){
+    $_SESSION['cart']=[];
+    foreach($case['steps'] as $step){$parts=explode(':',$step);$id=(int)$parts[1];match($parts[0]){'add'=>$cart->add($id),'remove'=>$cart->remove($id),'set'=>$cart->update($id,(int)$parts[2])};}
+    check(($_SESSION['cart']??[])==$case['expected'],implode(', ',$case['steps']));
 }
+$cart->clear();$cart->add(1);check($cart->total()===900,'Итог');
 
-$root = dirname(__DIR__);
-$validator = new OrderValidator();
-$valid = ['name'=>'Иван','email'=>'ivan@example.com','address'=>'Москва','delivery'=>'courier'];
-$methods = json_decode((string) file_get_contents($root.'/dataset/delivery_methods.json'), true, 512, JSON_THROW_ON_ERROR);
-check($validator->validate($valid, $methods) === [], 'Корректные данные заказа должны пройти проверку.');
-$invalid = $valid;
-$invalid['email'] = 'wrong';
-check(isset($validator->validate($invalid, $methods)['email']), 'Некорректный email должен быть отклонён.');
-$invalid = $valid;
-$invalid['delivery'] = 'unknown';
-check(isset($validator->validate($invalid, $methods)['delivery']), 'Неизвестная доставка должна быть отклонена.');
-
-$products = new JsonProductRepository($root.'/dataset/products.json');
-check($products->find(1) !== null, 'Товар с id=1 должен существовать.');
-check($products->find(999) === null, 'Неизвестный товар должен возвращать null.');
-
-if (session_status() !== PHP_SESSION_ACTIVE) session_start();
-$cart = new CartService($products);
-check($cart->add(1), 'Существующий товар должен добавляться в корзину.');
-check(!$cart->update(1, 0), 'Нулевое количество должно отклоняться.');
-check(!$cart->update(1, -2), 'Отрицательное количество должно отклоняться.');
-check($cart->update(1, 2), 'Положительное количество должно сохраняться.');
-check($cart->total() === 4980, 'Итоговая сумма двух товаров должна быть 4980.');
-$cart->remove(1);
-check($cart->count() === 0, 'После удаления корзина должна быть пустой.');
-
-echo "Проверки пройдены.\n";
+$validator=new App\Services\OrderValidator();$methods=jsonData($root.'/dataset/delivery_methods.json');
+foreach(jsonData($root.'/dataset/order_cases.json') as $case)check(($validator->validate($case['input'],$methods)===[])===$case['valid'],$case['case']);
+check(isset($validator->validate(['name'=>'Иван','email'=>'ivan@example.test','delivery'=>'unknown'],$methods)['delivery']),'Неизвестная доставка');
+foreach(jsonData($root.'/dataset/security_cases.json') as $case){
+ if(isset($case['input']))check(!str_contains(e($case['input']),'<script>'),'escaped');
+ if(isset($case['qty']))check(!$cart->update(1,$case['qty']),'rejected');
+ if(isset($case['product_id']))check(!$cart->add($case['product_id']),'not_found');
+}
+$router=new App\Core\Router($root.'/dataset/routes.csv');$router->add('GET','/cart','CartController','index');$router->add('POST','/cart/add','CartController','add');
+$h=fopen($root.'/dataset/route_tests.csv','rb');fgetcsv($h,0,';','"','');while(($row=fgetcsv($h,0,';','"',''))!==false){[$method,$path,$status]=$row;check(($router->dispatch($method,$path)!==null)===((int)$status!==404),$method.' '.$path.' (регистрация маршрута)');}fclose($h);

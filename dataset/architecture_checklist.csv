@@ -1,10 +1,9 @@
-check,location,status
-Namespace для основных классов,src/,выполнено
-Автозагрузка App через spl_autoload_register,public/index.php,выполнено
-Зависимости через конструкторы,src/Controller/,выполнено
-Экранирование HTML,views/,выполнено
-Изменение состояния только через POST,dataset/routes.csv,выполнено
-Обработка неизвестного маршрута,public/index.php,выполнено
-Проверка количества и id товара,src/Service/CartService.php,выполнено
-Валидация checkout,src/Service/OrderValidator.php,выполнено
-CSRF для POST,public/index.php и views/,выполнено
+item;required
+Single entry point;yes
+Router without HTML;yes
+Controllers choose views;yes
+Models without HTTP globals;yes
+Views without data access;yes
+Namespaces;yes
+Autoload;yes
+404 handler;yes

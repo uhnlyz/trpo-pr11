@@ -1,0 +1,9 @@
+item;location
+Single entry point;public/index.php
+Router without HTML;src/Core/Router.php
+Controllers choose views;src/Controller
+Models without HTTP globals;src/Model
+Views without data access;views
+Namespaces;src
+Autoload;src/bootstrap.php
+404 handler;ErrorController
